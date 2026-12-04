@@ -1,1 +1,307 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBRDCA Sec. School - Portal Hub</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<style>
+  body { background-color: #f8f9fa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  .hero { background: linear-gradient(135deg, #0f2027, #203a43, #2c5364); color: white; padding: 35px 20px; border-radius: 0 0 20px 20px; margin-bottom: 25px; text-align: center; }
+  .session-bar { background: white; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); padding: 15px 20px; margin-bottom: 25px; border-left: 5px solid #1d6f42; }
+
+
+  .portal-card { border: none; border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.06); transition: all 0.25s ease-in-out; margin-bottom: 20px; cursor: pointer; text-align: center; color: #fff; padding: 30px 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 220px; position: relative; overflow: hidden; }
+  .portal-card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(0,0,0,0.12); filter: brightness(1.03); }
+  .portal-card i { font-size: 2.8rem; margin-bottom: 15px; opacity: 0.9; }
+  .portal-card h5 { font-weight: 700; margin-bottom: 10px; font-size: 1.15rem; }
+  .portal-card p { font-size: 0.85rem; opacity: 0.85; margin-bottom: 0; line-height: 1.4; }
+
+
+  /* --- CARD LOADING & SCANNER EFFECT --- */
+  .portal-card.is-loading {
+    pointer-events: none;
+    transform: scale(0.98);
+  }
+  .card-loader-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(3px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 10;
+    animation: fadeInLoader 0.2s ease forwards;
+  }
+  /* Moving Light Scanner Beam */
+  .card-loader-overlay::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.28),
+      transparent
+    );
+    transform: skewX(-20deg);
+    animation: scannerSweep 1.2s infinite ease-in-out;
+  }
+  .loader-spinner {
+    width: 38px;
+    height: 38px;
+    border: 3.5px solid rgba(255, 255, 255, 0.25);
+    border-top-color: #38ef7d;
+    border-radius: 50%;
+    animation: spinLoader 0.75s linear infinite;
+    margin-bottom: 10px;
+  }
+  .loader-text {
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: #ffffff;
+  }
+  @keyframes scannerSweep {
+    0% { left: -100%; }
+    100% { left: 160%; }
+  }
+  @keyframes spinLoader {
+    to { transform: rotate(360deg); }
+  }
+  @keyframes fadeInLoader {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+
+  /* --- UNCONFIGURED TOAST --- */
+  .portal-toast {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.88);
+    color: #ffc107;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 20px;
+    white-space: nowrap;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    animation: fadeInOut 2.5s ease forwards;
+  }
+  @keyframes fadeInOut {
+    0% { opacity: 0; transform: translate(-50%, 10px); }
+    15% { opacity: 1; transform: translate(-50%, 0); }
+    85% { opacity: 1; transform: translate(-50%, 0); }
+    100% { opacity: 0; transform: translate(-50%, 10px); display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="hero">
+  <h2 class="fw-bold mb-1"><i class="fa-solid fa-school me-2"></i>CBRDCA Sec. School Portal Hub</h2>
+  <p class="mb-0 text-white-50 small">Nandra Kallan, Jodhpur</p>
+</div>
+<div class="container" style="max-width: 960px;">
+
+
+  <!-- SESSION SELECTOR -->
+  <div class="session-bar">
+    <div class="row align-items-center">
+      <div class="col-md-4 text-secondary fw-bold small mb-2 mb-md-0">
+        <i class="fa-solid fa-calendar-days me-1 text-success"></i> Select Academic Session:
+      </div>
+      <div class="col-md-8">
+        <select id="masterSessionSelect" class="form-select form-select-sm fw-bold border-success">
+          <!-- Dynamically generated -->
+        </select>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- PORTALS CONTAINER (Auto-built from settings below) -->
+  <div class="row" id="portalsContainer"></div>
+</div>
+
+
+<script>
+  // AUTOMATIC SESSION DROPDOWN
+  window.addEventListener('DOMContentLoaded', () => {
+    const now = new Date();
+    let currentYear = now.getFullYear();
+    let currentMonth = now.getMonth() + 1;
+    if (currentMonth < 4) currentYear -= 1;
+
+
+    const selectEl = document.getElementById('masterSessionSelect');
+    selectEl.innerHTML = '';
+
+
+    const currStart = currentYear;
+    const currEndStr = String(currentYear + 1).slice(-2);
+    const prevStart = currentYear - 1;
+    const prevEndStr = String(currentYear).slice(-2);
+
+
+    const optCurrent = document.createElement('option');
+    optCurrent.value = 'current';
+    optCurrent.textContent = `Session ${currStart}-${currEndStr} (Current)`;
+    optCurrent.selected = true;
+
+
+    const optPrevious = document.createElement('option');
+    optPrevious.value = 'previous';
+    optPrevious.textContent = `Session ${prevStart}-${prevEndStr} (Previous)`;
+
+
+    selectEl.appendChild(optCurrent);
+    selectEl.appendChild(optPrevious);
+
+
+    renderPortals();
+  });
+
+
+  // RESET CARD LOADERS IF USER RETURNS VIA BACK BUTTON
+  window.addEventListener('pageshow', () => {
+    document.querySelectorAll('.portal-card.is-loading').forEach(card => {
+      card.classList.remove('is-loading');
+      const loader = card.querySelector('.card-loader-overlay');
+      if (loader) loader.remove();
+    });
+  });
+
+
+  // =========================================================================
+  // PORTALS CONFIGURATION (SINGLE LINK PER PORTAL, WITH AUTHUSER=0)
+  // =========================================================================
+  const portalsConfig = [
+    {
+      id: 'homework',
+      title: 'Digital Homework Diary',
+      description: 'Manage and view daily class homework assignments.',
+      icon: 'fa-solid fa-book-open',
+      gradient: 'linear-gradient(135deg, #3a6073, #16222a)',
+      links: {
+        current: "https://script.google.com/macros/s/AKfycbyM8-c1fMDQ10qsq96D8iV7RdHE2aUgUzBkhb4Pcppw9r1vt6Z8R53ivvYUJmFSdbrxvQ/exec",
+        previous: "#"
+      }
+    },
+    {
+      id: 'progress',
+      title: 'Weekly Progress Report',
+      description: 'Test schedules, evaluations, and marksheets.',
+      icon: 'fa-solid fa-chart-line',
+      gradient: 'linear-gradient(135deg, #11998e, #38ef7d)',
+      links: {
+        current: "https://script.google.com/macros/s/AKfycby2FFApxxPBIRiSoii4NgSZZOiS_FX6XtqLjvkl4CD-5wJV_MIGsgnmfPZp_bRTtTMkLA/exec",
+        previous: "#"
+      }
+    },
+    {
+      id: 'attendance',
+      title: 'Daily Attendance Report',
+      description: 'Track student presence, absences, and registers.',
+      icon: 'fa-solid fa-clipboard-user',
+      gradient: 'linear-gradient(135deg, #eb3349, #f45c43)',
+      links: {
+        current: "https://script.google.com/macros/s/AKfycbyOeF-AGvsVvx9mOjHxyCCzTkeYhhURamA0t7JteBRAqwdadu-JmjuZQyvN46x2Vi654w/exec",
+        previous: "#"
+      }
+    },
+    {
+      id: 'exam',
+      title: 'Examination Portal',
+      description: '1st, 2nd & 3rd Term unit tests, half-yearly & annual exams.',
+      icon: 'fa-solid fa-file-signature',
+      gradient: 'linear-gradient(135deg, #6f42c1, #4a148c)',
+      links: {
+        current: "https://script.google.com/macros/s/AKfycbxBaTyNDEnq1w5eL0bGqCAvw8akXkvtech7k0oGmve5dCIqMft45d1FfajU68AwdAHZrQ/exec",
+        previous: "#"
+      }
+    }
+  ];
+
+
+  // AUTOMATICALLY BUILDS THE CARDS ON THE PAGE
+  function renderPortals() {
+    const container = document.getElementById('portalsContainer');
+    container.innerHTML = '';
+    portalsConfig.forEach(portal => {
+      const col = document.createElement('div');
+      col.className = 'col-md-6';
+      col.innerHTML = `
+        <div class="portal-card" id="card-${portal.id}" style="background: ${portal.gradient};" onclick="openPortal('${portal.id}')">
+          <i class="${portal.icon}"></i>
+          <h5>${portal.title}</h5>
+          <p>${portal.description}</p>
+        </div>
+      `;
+      container.appendChild(col);
+    });
+  }
+
+
+  // OPEN PORTAL WITH SCANNER LOADER, UNCONFIGURED CHECK & AUTHUSER ROUTING
+  function openPortal(portalId) {
+    const selectedSession = document.getElementById('masterSessionSelect').value;
+    const portal = portalsConfig.find(p => p.id === portalId);
+    let targetUrl = portal.links[selectedSession];
+    const card = document.getElementById('card-' + portalId);
+
+
+    // 1. Check if URL is unconfigured
+    if (!targetUrl || targetUrl.includes("PASTE_") || targetUrl === "#") {
+      const oldToast = card.querySelector('.portal-toast');
+      if (oldToast) oldToast.remove();
+      const toast = document.createElement('div');
+      toast.className = 'portal-toast';
+      toast.innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1"></i> Not configured yet';
+      card.appendChild(toast);
+      setTimeout(() => { toast.remove(); }, 2500);
+      return;
+    }
+
+
+    // 2. Append authuser=0 if missing
+    if (targetUrl.includes("google.com") && !targetUrl.includes("authuser=")) {
+      targetUrl += (targetUrl.includes("?") ? "&" : "?") + "authuser=0";
+    }
+
+
+    // 3. Activate Card Scanner & Spinner Loader
+    card.classList.add('is-loading');
+    const loader = document.createElement('div');
+    loader.className = 'card-loader-overlay';
+    loader.innerHTML = `
+      <div class="loader-spinner"></div>
+      <div class="loader-text">Opening Portal...</div>
+    `;
+    card.appendChild(loader);
+
+
+    // 4. Short delay so the scanner/spinner renders visibly before browser navigates
+    setTimeout(() => {
+      window.open(targetUrl, '_top');
+    }, 150);
+  }
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
